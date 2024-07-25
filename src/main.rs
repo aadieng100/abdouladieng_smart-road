@@ -27,7 +27,7 @@ pub struct Car<'a> {
     passed_intersection: bool,
     entry_intersection_time: u32,
     time_when_remove_from_canvas: u32,
-    distance: u32,
+    // distance: u32,
     // velocity: u32,
 }
 
@@ -81,7 +81,7 @@ fn handle_key_event<'a>(
                 passed_intersection: false,
                 entry_intersection_time: GLOBAL_COUNTER.load(Ordering::SeqCst),
                 time_when_remove_from_canvas: 0,
-                distance: 0,
+                // distance: 0,
                 // velocity: 0,
             },
         );
@@ -118,9 +118,9 @@ pub fn main() {
 
     let mut map: HashMap<String, Car> = HashMap::new();
     let mut time_map: HashMap<u32, u32> = HashMap::new();
-    let mut velocity_map: HashMap<u32, u32> = HashMap::new();
+    // let mut velocity_map: HashMap<u32, u32> = HashMap::new();
 
-    // let mut min_velocity = 0;
+    let mut min_velocity = 2;
     // let mut max_velocity = 0; 
 
     let mut car_number = 0;
@@ -189,16 +189,16 @@ pub fn main() {
             handle_key_event(&mut map, &texture_creator, &mut car_number, random_action);
         }
 
-        move_cars(&mut map, &mut time_map, &mut velocity_map);
-        update_car_speeds(&mut map);
+        move_cars(&mut map, &mut time_map);
+        update_car_speeds(&mut map, &mut min_velocity);
 
         canvas.clear();
         canvas.copy(&texture, None, None).unwrap();
 
         for car in map.values_mut() {
-            if car.speed == 5{
-                car.distance += 5;
-            }
+            // if car.speed == 5{
+            //     car.distance += 5;
+            // }
             // display_duration(car);
             canvas
                 .copy_ex(&car.texture, None, car.rect, car.angle, None, false, false)
@@ -210,7 +210,7 @@ pub fn main() {
         ::std::thread::sleep(Duration::new(0, 1_000_000_000u32 / 60));
     }
 
-    display_statistics(&mut canvas, &texture_creator, &ttf_context, &mut event_pump, &time_map, &velocity_map);
+    display_statistics(&mut canvas, &texture_creator, &ttf_context, &mut event_pump, &time_map, min_velocity);
 }
 
 
@@ -224,7 +224,7 @@ fn car_removed(car: &mut Car) {
 }
 
 
-fn move_cars<'a>(map: &mut HashMap<String, Car<'a>>,time_map: &mut HashMap<u32, u32>,  velocity_map: &mut HashMap<u32, u32>) {
+fn move_cars<'a>(map: &mut HashMap<String, Car<'a>>,time_map: &mut HashMap<u32, u32>) {
     let cars_to_move: Vec<String> = map
         .iter()
         .filter_map(|(key, car)| {
@@ -366,12 +366,6 @@ fn move_cars<'a>(map: &mut HashMap<String, Car<'a>>,time_map: &mut HashMap<u32, 
             car_removed(car); // Appelez la fonction car_removed
             if !time_map.contains_key(&car.id) {
                 let passed_time = car.time_when_remove_from_canvas - car.entry_intersection_time;
-                let velocity = car.distance / passed_time;
-                println!("distance and time: {} {}", car.distance, passed_time);
-
-                if !velocity_map.contains_key(&car.id) {
-                    velocity_map.insert(car.id, velocity);
-                }
 
                 // Insérez passed_time dans time_map
                 time_map.insert(car.id, passed_time);
@@ -385,14 +379,14 @@ fn move_cars<'a>(map: &mut HashMap<String, Car<'a>>,time_map: &mut HashMap<u32, 
 
 
 //Mis a jour vitesse voiture
-fn update_car_speeds(map: &mut HashMap<String, Car>) {
+fn update_car_speeds(map: &mut HashMap<String, Car>, min_v: &mut u32) {
     let mut cars_in_intersection: Vec<&mut Car> = Vec::new();
 
     for (_, car) in map.iter_mut() {
 
         if is_in_intersection(car) && car.route != 3 {
             if !car.in_intersection {
-                // car_enters_intersection(car);
+                car_enters_intersection(car);
                 car.in_intersection = true;
             }
             cars_in_intersection.push(car);
@@ -406,6 +400,7 @@ fn update_car_speeds(map: &mut HashMap<String, Car>) {
                 car.speed = 5;
             } else {
                 car.speed = 0;
+                *min_v = 0 
             }
         }
     } else {
@@ -414,6 +409,7 @@ fn update_car_speeds(map: &mut HashMap<String, Car>) {
                 car.speed = 5;
             } else {
                 car.speed = 0;
+                *min_v = 0;
             }
         }
     }
@@ -428,7 +424,7 @@ fn update_car_speeds(map: &mut HashMap<String, Car>) {
             if is_in_intersection(car) {
                 car.speed = 5;
                 car.in_intersection = true;
-                // car_enters_intersection(car);
+                car_enters_intersection(car);
             } else if !is_in_intersection(car) && car.speed == 5 {
                 car.speed = 3;
                 car.passed_intersection = true;
@@ -452,7 +448,7 @@ fn display_statistics<'a>(
     ttf_context: &'a sdl2::ttf::Sdl2TtfContext,
     event_pump: &mut sdl2::EventPump,
     time_map: &HashMap<u32, u32>,
-    velocity_map: &HashMap<u32, u32>,
+    min_v: u32
 ) {
     // Load statistics background texture
     let stats_texture = texture_creator
@@ -470,8 +466,8 @@ fn display_statistics<'a>(
 
     // Compute statistics
     let vehicles_passed = time_map.values().count();
-    let max_v = *velocity_map.values().max().unwrap_or(&0);
-    let min_v = *velocity_map.values().min().unwrap_or(&0);
+    // let max_v = *velocity_map.values().max().unwrap_or(&0);
+    // let min_v = *velocity_map.values().min().unwrap_or(&0);
     let min_time = *time_map.values().min().unwrap_or(&0);
     let max_time = *time_map.values().max().unwrap_or(&0);
     // let close_calls = map.values().filter(|car| car.speed == 0).count();
@@ -479,7 +475,7 @@ fn display_statistics<'a>(
 
     let stats = vec![
         format!("Vehicles Passed: {}", vehicles_passed),
-        format!("Max Velocity: {}", max_v),
+        format!("Max Velocity: {}", 5),
         format!("Min Velocity: {}", min_v),
         format!("Max Time: {}", max_time),
         format!("Min Time: {}", min_time),
