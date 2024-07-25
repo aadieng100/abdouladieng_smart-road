@@ -466,8 +466,8 @@ fn display_statistics<'a>(
 
     // Compute statistics
     let vehicles_passed = time_map.values().count();
-    // let max_v = *velocity_map.values().max().unwrap_or(&0);
-    // let min_v = *velocity_map.values().min().unwrap_or(&0);
+    let max_v = if vehicles_passed == 0 {0} else {5}; 
+    let min_v = if vehicles_passed == 0 {0} else {min_v};
     let min_time = *time_map.values().min().unwrap_or(&0);
     let max_time = *time_map.values().max().unwrap_or(&0);
     // let close_calls = map.values().filter(|car| car.speed == 0).count();
@@ -475,7 +475,7 @@ fn display_statistics<'a>(
 
     let stats = vec![
         format!("Vehicles Passed: {}", vehicles_passed),
-        format!("Max Velocity: {}", 5),
+        format!("Max Velocity: {}", max_v),
         format!("Min Velocity: {}", min_v),
         format!("Max Time: {}", max_time),
         format!("Min Time: {}", min_time),
